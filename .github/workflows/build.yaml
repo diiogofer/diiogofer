@@ -21,7 +21,8 @@ jobs:
           python-version: "3.12"
       - run: python3 generate.py
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # personal access token: the default Actions token only sees this repo
+          GITHUB_TOKEN: ${{ secrets.PROFILE_TOKEN }}
       - run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

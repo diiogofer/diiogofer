@@ -22,7 +22,10 @@ def gql(query: str, variables: dict = None) -> dict:
         headers["Authorization"] = f"bearer {TOKEN}"
     req = urllib.request.Request("https://api.github.com/graphql", data=payload, headers=headers)
     with urllib.request.urlopen(req, timeout=10) as r:
-        return json.loads(r.read())
+        res = json.loads(r.read())
+    if res.get("errors"):
+        raise RuntimeError("GraphQL: " + "; ".join(e.get("message", str(e)) for e in res["errors"]))
+    return res
 
 
 def rest_get(path: str) -> dict | list:
@@ -128,6 +131,9 @@ def fetch_stats(username: str, cache_dir: Path) -> dict:
 
     except Exception as e:
         print(f"fetch_stats error: {e}")
+        if TOKEN:
+            # with a token we expect full stats: fail loudly instead of publishing "?"
+            raise
 
     return result
 
@@ -204,15 +210,16 @@ def _cache_builder(edges: list, username: str, owner_id: str, cache_dir: Path) -
         # recount only when the total commit count changed since last run
         if int(cached_count) != actual_count:
             owner, repo_name = node["nameWithOwner"].split("/", 1)
-            print(f"  [{i+1}/{total}] counting {node['nameWithOwner']} ({actual_count} commits)...", flush=True)
+            # Actions logs are public: never print repo names, some are private
+            print(f"  [{i+1}/{total}] counting ({actual_count} commits)...", flush=True)
             try:
                 loc = _recursive_loc(owner, repo_name, owner_id)
                 data[i] = f"{repo_hash} {actual_count} {loc[2]} {loc[0]} {loc[1]}\n"
             except Exception as e:
-                print(f"         skipped: {e}", flush=True)
+                print(f"         skipped: {type(e).__name__}", flush=True)
                 data[i] = f"{repo_hash} 0 0 0 0\n"
         else:
-            print(f"  [{i+1}/{total}] {node['nameWithOwner']} (cached)", flush=True)
+            print(f"  [{i+1}/{total}] cached", flush=True)
 
     filename.write_text("".join(data))
 
